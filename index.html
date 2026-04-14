@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accessible Trie Visualization</title>
+  <style>
+:root {
+  --bg-primary: #f5f5f5;
+  --bg-secondary: white;
+  --text-primary: #333;
+  --text-secondary: #666;
+  --node-border: #4CAF50;
+  --node-bg: white;
+  --node-end-bg: #c8e6c9;
+  --line-color: #4CAF50;
+  --button-bg: #4CAF50;
+  --button-hover: #45a049;
+  --button-text: white;
+  --border-color: #ddd;
+  --shadow: rgba(0,0,0,0.1);
+  --highlight-color: #FF6B6B;
+  --highlight-glow: rgba(255, 107, 107, 0.5);
+}
+body[data-theme="default"], body:not([data-theme]) {
+  --bg-primary: #f5f5f5; --bg-secondary: white; --text-primary: #333; --text-secondary: #666;
+  --node-border: #4CAF50; --node-bg: white; --node-end-bg: #c8e6c9; --line-color: #4CAF50;
+  --button-bg: #4CAF50; --button-hover: #45a049; --button-text: white; --border-color: #ddd;
+  --shadow: rgba(0,0,0,0.1); --highlight-color: #FF6B6B; --highlight-glow: rgba(255, 107, 107, 0.5);
+}
+body[data-theme="high-contrast"] {
+  --bg-primary: #000000; --bg-secondary: #000000; --text-primary: #FFFF00; --text-secondary: #FFFF00;
+  --node-border: #FFFF00; --node-bg: #000000; --node-end-bg: #FFFF00; --line-color: #FFFF00;
+  --button-bg: #FFFF00; --button-hover: #FFDD00; --button-text: #000000; --border-color: #FFFF00;
+  --shadow: rgba(255,255,0,0.3); --highlight-color: #FF00FF; --highlight-glow: rgba(255, 0, 255, 0.5);
+}
+body[data-theme="high-contrast"] .node-circle { color: #FFFF00 !important; }
+body[data-theme="high-contrast"] .end-word { background-color: #FFFF00 !important; color: #000000 !important; }
+body[data-theme="dark-mode"] {
+  --bg-primary: #1a1a1a; --bg-secondary: #2d2d2d; --text-primary: #e0e0e0; --text-secondary: #b0b0b0;
+  --node-border: #64B5F6; --node-bg: #2d2d2d; --node-end-bg: #1976D2; --line-color: #64B5F6;
+  --button-bg: #1976D2; --button-hover: #1565C0; --button-text: #ffffff; --border-color: #404040;
+  --shadow: rgba(0,0,0,0.3); --highlight-color: #FF6B6B; --highlight-glow: rgba(255, 107, 107, 0.5);
+}
+body[data-theme="dark-mode"] .end-word { color: #ffffff !important; }
+body[data-theme="blue-yellow"] {
+  --bg-primary: #E3F2FD; --bg-secondary: #ffffff; --text-primary: #01579B; --text-secondary: #0277BD;
+  --node-border: #0277BD; --node-bg: #ffffff; --node-end-bg: #FFF59D; --line-color: #0277BD;
+  --button-bg: #0277BD; --button-hover: #01579B; --button-text: white; --border-color: #B3E5FC;
+  --shadow: rgba(2,119,189,0.1); --highlight-color: #FF6B6B; --highlight-glow: rgba(255, 107, 107, 0.5);
+}
+body { font-family: Arial, sans-serif; padding: 2rem; background-color: var(--bg-primary); margin: 0; color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+h1 { color: var(--text-primary); margin-bottom: 1rem; }
+h2 { color: var(--text-primary); margin-top: 2rem; margin-bottom: 1rem; }
+.accessibility-controls { display: none; }
+.control-group { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.control-group label { margin: 0; font-weight: bold; color: var(--text-primary); }
+.control-group select { padding: 6px 10px; font-size: 14px; border: 2px solid var(--border-color); border-radius: 4px; background-color: var(--bg-secondary); color: var(--text-primary); cursor: pointer; }
+.control-group select:focus { outline: 2px solid var(--node-border); outline-offset: 2px; }
+.sr-instructions { background: var(--bg-secondary); padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); margin-bottom: 2rem; border-left: 4px solid var(--node-border); }
+.sr-instructions h2 { margin-top: 0; color: var(--text-primary); font-size: 1.2rem; }
+.sr-instructions p { color: var(--text-primary); margin: 0.5rem 0; }
+.sr-instructions ol, .sr-instructions ul { color: var(--text-primary); margin: 0.5rem 0; padding-left: 2rem; }
+.sr-instructions li { margin: 0.5rem 0; }
+.sr-instructions strong { color: var(--node-border); font-weight: bold; }
+#word-form, .search-container { margin-bottom: 0; }
+label { display: block; margin-bottom: 0.5rem; font-weight: bold; color: var(--text-primary); }
+input[type="text"] { padding: 8px; font-size: 14px; border: 2px solid var(--border-color); border-radius: 4px; margin-right: 8px; width: 200px; background-color: var(--bg-secondary); color: var(--text-primary); }
+input[type="text"]:focus { outline: 2px solid var(--node-border); outline-offset: 2px; border-color: var(--node-border); }
+button { padding: 8px 16px; background-color: var(--button-bg); color: var(--button-text); border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 8px; font-weight: 600; }
+button:hover { background-color: var(--button-hover); }
+button:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.search-results { margin-top: 1rem; padding: 10px; background: var(--bg-primary); border-radius: 4px; min-height: 30px; color: var(--text-primary); }
+.search-results.success { border-left: 4px solid var(--node-border); }
+.search-results.error { border-left: 4px solid var(--highlight-color); }
+#trie-container { position: relative; padding: 40px; background: var(--bg-secondary); border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); overflow: auto; min-height: 500px; border: 2px solid var(--border-color); height: calc(100vh - 260px); }
+#trie-container:focus { outline: 3px solid var(--node-border); outline-offset: 2px; }
+#trie-content { position: relative; display: inline-block; min-width: 100%; }
+.trie-node { position: relative; display: inline-flex; flex-direction: column; align-items: center; margin: 0 20px; vertical-align: top; }
+.node-circle { width: 50px; height: 50px; border: 3px solid var(--node-border); border-radius: 50%; display: flex; align-items: center; justify-content: center; background-color: var(--node-bg); font-weight: bold; color: var(--text-primary); font-size: 18px; position: relative; z-index: 10; transition: all 0.3s ease; }
+.node-circle:hover { transform: scale(1.1); box-shadow: 0 0 10px var(--shadow); }
+.node-circle:focus { outline: 3px solid var(--text-primary); outline-offset: 3px; transform: scale(1.1); }
+.node-circle.highlighted { border-color: var(--highlight-color) !important; border-width: 5px !important; box-shadow: 0 0 20px var(--highlight-glow) !important; animation: pulse 1.5s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 20px var(--highlight-glow); } 50% { box-shadow: 0 0 30px var(--highlight-glow); } }
+.end-word { background-color: var(--node-end-bg) !important; border-width: 4px; }
+.children { display: flex; justify-content: center; margin-top: 60px; position: relative; }
+#trie-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.connection-line { stroke: var(--line-color); stroke-width: 2; fill: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.word-list { display: inline; }
+.skip-link { position: absolute; top: -100px; left: 0; background: #000; color: #FFF; padding: 8px; z-index: 1000; text-decoration: none; font-weight: bold; }
+.skip-link:focus { top: 0; }
+.skip-link-canvas:focus { top: 36px; }
+.page-header { margin-bottom: 1rem; }
+.page-header h1 { margin: 0; }
+.main-layout { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: start; }
+.canvas-column { min-width: 0; }
+.side-panel { display: flex; flex-direction: column; gap: 0; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); background: var(--bg-secondary); }
+.side-panel-section { padding: 16px; border-bottom: 1px solid var(--border-color); }
+.side-panel-section:last-child { border-bottom: none; }
+.side-panel-heading { margin: 0 0 12px 0; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--node-border); border-bottom: 2px solid var(--node-border); padding-bottom: 6px; }
+.side-panel input[type="text"] { width: 100%; box-sizing: border-box; margin-right: 0; margin-bottom: 8px; }
+.side-panel label { margin-bottom: 4px; font-size: 13px; }
+.side-panel-btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.side-panel-btn-row button { flex: 1; min-width: 0; font-size: 13px; padding: 7px 8px; margin: 0; }
+#trie-stats p { margin: 0 0 6px 0; font-size: 13px; color: var(--text-primary); }
+#trie-stats .word-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.side-panel .control-group { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 12px; }
+.side-panel .control-group:last-child { margin-bottom: 0; }
+.side-panel .control-group select { width: 100%; box-sizing: border-box; }
+@media (max-width: 768px) {
+  body { padding: 1rem; }
+  input[type="text"] { width: 150px; }
+  .main-layout { grid-template-columns: 1fr; }
+  .side-panel { position: static; max-height: none; overflow-y: visible; }
+  #trie-container { height: 400px; max-height: 400px; }
+}
+.sr-instructions-wrapper { background: var(--bg-secondary); border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); margin-bottom: 1.5rem; border-left: 4px solid var(--node-border); overflow: hidden; }
+.sr-instructions-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; flex-wrap: wrap; gap: 8px; }
+.sr-instructions-header h2 { margin: 0; font-size: 1.1rem; color: var(--text-primary); }
+.trie-section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 0.5rem; }
+.trie-section-header h2 { margin: 0; }
+.trie-header-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.trie-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--node-border); background: var(--node-bg); display: inline-block; flex-shrink: 0; }
+.legend-end-word { background: var(--node-end-bg) !important; border-width: 4px; }
+.legend-highlighted { border-color: var(--highlight-color) !important; border-width: 4px; box-shadow: 0 0 8px var(--highlight-glow); }
+.help-popover-wrapper { position: relative; }
+.canvas-help-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--node-border); color: var(--button-text); border: none; font-size: 16px; font-weight: bold; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; }
+.canvas-help-btn:hover { background: var(--button-hover); }
+.canvas-help-btn:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.canvas-help-popover { position: absolute; right: 0; top: 38px; background: var(--bg-secondary); border: 2px solid var(--node-border); border-radius: 8px; padding: 14px 16px 12px; box-shadow: 0 4px 16px var(--shadow); z-index: 100; min-width: 270px; }
+.help-title { margin: 0 0 10px 0; font-weight: bold; font-size: 14px; color: var(--node-border); }
+.help-list { margin: 0 0 10px 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-primary); }
+.help-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border-color); }
+.help-list li:last-child { border-bottom: none; }
+kbd { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 3px; padding: 1px 5px; font-size: 12px; font-family: monospace; color: var(--text-primary); white-space: nowrap; flex-shrink: 0; }
+.help-close-btn { position: absolute; top: 8px; right: 8px; background: none; border: none; font-size: 14px; cursor: pointer; color: var(--text-secondary); padding: 2px 5px; line-height: 1; }
+.help-close-btn:hover { color: var(--highlight-color); }
+.help-close-btn:focus { outline: 2px solid var(--node-border); outline-offset: 1px; }
+.word-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg-primary); border: 2px solid var(--node-border); border-radius: 20px; padding: 3px 10px 3px 12px; margin: 3px 4px 3px 0; transition: background 0.15s, box-shadow 0.15s; }
+.word-chip:hover, .word-chip.hovered { background: var(--node-end-bg); box-shadow: 0 0 0 2px var(--node-border); }
+.word-chip-btn { background: none; border: none; color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; letter-spacing: 0.03em; }
+.word-chip-btn:focus { outline: 2px solid var(--node-border); outline-offset: 2px; border-radius: 2px; }
+.word-chip-delete { background: none; border: none; color: var(--highlight-color); font-size: 15px; font-weight: bold; cursor: pointer; padding: 0 0 0 2px; line-height: 1; display: flex; align-items: center; }
+.word-chip-delete:hover { color: #c00; }
+.word-chip-delete:focus { outline: 2px solid var(--highlight-color); outline-offset: 1px; border-radius: 2px; }
+#undo-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+#undo-btn:disabled:hover { background-color: var(--button-bg); }
+@keyframes nodePopIn { 0% { transform: scale(0.4); opacity: 0; box-shadow: 0 0 0 0 var(--highlight-glow); } 60% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 16px 4px var(--highlight-glow); } 100% { transform: scale(1); opacity: 1; box-shadow: none; } }
+.node-new { animation: nodePopIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+@media (prefers-reduced-motion: reduce) { .node-new { animation: none; } .node-removing { animation: none; } }
+@keyframes nodeRemove { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,80,80,0); border-color: var(--highlight-color); } 40% { transform: scale(1.15); box-shadow: 0 0 18px 6px rgba(255,80,80,0.55); border-color: var(--highlight-color); } 100% { transform: scale(0.6); box-shadow: 0 0 6px 2px rgba(255,80,80,0.2); border-color: var(--highlight-color); opacity: 0.3; } }
+.node-removing { animation: nodeRemove 0.42s ease-in forwards; border-color: var(--highlight-color) !important; border-width: 4px !important; }
+section[aria-labelledby="guided-heading"] { margin-bottom: 2rem; }
+section[aria-labelledby="guided-heading"] h2 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 0; }
+.toggle-btn { font-size: 13px; padding: 5px 12px; background-color: var(--bg-secondary); color: var(--node-border); border: 2px solid var(--node-border); border-radius: 20px; font-weight: 600; cursor: pointer; margin-left: auto; }
+.toggle-btn:hover { background-color: var(--node-border); color: var(--button-text); }
+.toggle-btn:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+#guided-panel { background: var(--bg-secondary); border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); padding: 20px; margin-bottom: 1.5rem; border: 2px solid var(--border-color); }
+.guided-intro { color: var(--text-secondary); margin-top: 0; margin-bottom: 1.2rem; font-size: 14px; }
+.scenario-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.scenario-card { background: var(--bg-primary); border: 2px solid var(--border-color); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.scenario-card h3 { margin: 0; font-size: 16px; color: var(--node-border); }
+.scenario-card p { margin: 0; font-size: 14px; color: var(--text-secondary); flex-grow: 1; }
+.scenario-words { font-size: 13px !important; color: var(--text-primary) !important; }
+.scenario-load-btn { margin-top: 8px; width: 100%; background-color: var(--button-bg); color: var(--button-text); border: none; border-radius: 4px; padding: 9px 12px; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; }
+.scenario-load-btn:hover { background-color: var(--button-hover); }
+.scenario-load-btn:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+#scenario-step-panel { background: var(--bg-secondary); border: 2px solid var(--node-border); border-radius: 8px; padding: 20px; margin-bottom: 1.5rem; box-shadow: 0 2px 8px var(--shadow); }
+.step-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+.step-header h3 { margin: 0; color: var(--node-border); font-size: 18px; }
+.step-exit-btn { background: none; border: 2px solid var(--highlight-color); color: var(--highlight-color); border-radius: 4px; padding: 4px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.step-exit-btn:hover { background-color: var(--highlight-color); color: white; }
+.step-exit-btn:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.step-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 600px) { .step-body { grid-template-columns: 1fr; } }
+.step-instruction-block, .step-observation-block { background: var(--bg-primary); border-radius: 6px; padding: 14px; border-left: 4px solid var(--node-border); }
+.step-observation-block { border-left-color: var(--highlight-color); }
+.step-label { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin: 0 0 6px 0; }
+.step-instruction { margin: 0; font-size: 14px; color: var(--text-primary); font-weight: 600; line-height: 1.5; }
+.step-observation { margin: 0; font-size: 14px; color: var(--text-primary); line-height: 1.5; }
+.step-controls { display: flex; align-items: center; gap: 12px; }
+.step-counter { font-size: 13px; color: var(--text-secondary); font-weight: bold; flex: 1; text-align: center; }
+#step-prev-btn, #step-next-btn { min-width: 120px; }
+#step-prev-btn:disabled, #step-next-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+#step-prev-btn:disabled:hover, #step-next-btn:disabled:hover { background-color: var(--button-bg); }
+  </style>
+</head>
+<body>
+  <a href="#sr-instructions" class="skip-link">Skip to Screen Reader Instructions</a>
+  <a href="#trie-container" class="skip-link skip-link-canvas">Skip to Trie Canvas</a>
+  <header class="page-header"><h1>Accessible Trie Visualization</h1></header>
+  <div class="sr-instructions-wrapper">
+    <div class="sr-instructions-header">
+      <h2 id="sr-instructions-heading">Screen Reader Navigation Instructions</h2>
+      <button id="sr-toggle-btn" type="button" class="toggle-btn" aria-expanded="false" aria-controls="sr-instructions-body">▼ Show Instructions</button>
+    </div>
+    <div id="sr-instructions" tabindex="-1"></div>
+    <div id="sr-instructions-body" hidden>
+      <div class="sr-instructions" style="margin-bottom:0; box-shadow:none; border-radius:0 0 8px 8px;">
+        <p><strong>To navigate the trie structure:</strong></p>
+        <ol>
+          <li>Tab to the trie visualization area, or press <strong>C</strong> to jump directly to the canvas</li>
+          <li>When you reach the ROOT node, <strong>press Enter to enter focus mode</strong></li>
+          <li>Once in focus mode:
+            <ul>
+              <li>Use <strong>Tab</strong> to move to the next node</li>
+              <li>Use <strong>Shift+Tab</strong> to move to the previous node</li>
+              <li>Use <strong>Arrow Down or Arrow Right</strong> to move to the next sibling or child</li>
+              <li>Use <strong>Arrow Up or Arrow Left</strong> to move to the previous sibling</li>
+            </ul>
+          </li>
+          <li>Press <strong>Escape</strong> to exit focus mode</li>
+        </ol>
+        <p><strong>Keyboard Shortcuts:</strong></p>
+        <ul>
+          <li><strong>1, 2, 3, 4</strong> — change color themes</li>
+          <li><strong>C</strong> — jump to trie canvas</li>
+          <li><strong>S</strong> — jump to sidebar controls</li>
+          <li><strong>G</strong> — jump to guided examples</li>
+        </ul>
+        <p><strong>Node information:</strong> Each node announcement leads with the letter and whether it ends a word, followed by level, path, children, and leaf status.</p>
+      </div>
+    </div>
+  </div>
+  <section aria-labelledby="guided-heading">
+    <h2 id="guided-heading">Guided Examples
+      <button id="guided-toggle-btn" type="button" aria-expanded="false" aria-controls="guided-panel" class="toggle-btn">▼ Show Guided Examples</button>
+    </h2>
+    <div id="guided-panel" hidden>
+      <p class="guided-intro">Choose a scenario below to learn how tries work step by step.</p>
+      <div class="scenario-cards" role="list" aria-label="Available guided example scenarios"></div>
+    </div>
+    <div id="scenario-step-panel" hidden aria-label="Guided example step" aria-live="polite">
+      <div class="step-header">
+        <h3 id="scenario-title"></h3>
+        <button type="button" id="step-exit-btn" class="step-exit-btn" aria-label="Exit guided example">Exit ✕</button>
+      </div>
+      <div class="step-body">
+        <div class="step-instruction-block"><p class="step-label">Instruction</p><p id="step-instruction" class="step-instruction"></p></div>
+        <div class="step-observation-block"><p class="step-label">What to notice</p><p id="step-observation" class="step-observation"></p></div>
+      </div>
+      <div class="step-controls">
+        <button type="button" id="step-prev-btn" disabled aria-label="Previous step">← Previous</button>
+        <span id="step-counter" aria-live="polite" aria-atomic="true" class="step-counter"></span>
+        <button type="button" id="step-next-btn" aria-label="Next step">Next Step →</button>
+      </div>
+    </div>
+  </section>
+  <div class="main-layout">
+    <section class="canvas-column" aria-labelledby="trie-heading">
+      <div class="trie-section-header">
+        <h2 id="trie-heading">Trie Structure</h2>
+        <div class="trie-header-controls">
+          <div class="trie-legend" aria-label="Trie node legend">
+            <span class="legend-item"><span class="legend-swatch legend-regular"></span>Regular node</span>
+            <span class="legend-item"><span class="legend-swatch legend-end-word"></span>End of word</span>
+            <span class="legend-item"><span class="legend-swatch legend-highlighted"></span>Highlighted</span>
+          </div>
+          <div class="help-popover-wrapper">
+            <button id="canvas-help-btn" type="button" class="canvas-help-btn" aria-label="Keyboard navigation help" aria-expanded="false" aria-controls="canvas-help-popover">?</button>
+            <div id="canvas-help-popover" class="canvas-help-popover" hidden role="dialog" aria-labelledby="canvas-help-title">
+              <p id="canvas-help-title" class="help-title">Keyboard Navigation</p>
+              <ul class="help-list">
+                <li><kbd>C</kbd> Jump to canvas</li>
+                <li><kbd>S</kbd> Jump to sidebar</li>
+                <li><kbd>G</kbd> Jump to guided examples</li>
+                <li><kbd>Enter</kbd> on ROOT — enter focus mode</li>
+                <li><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> — next / prev node</li>
+                <li><kbd>↓</kbd> <kbd>→</kbd> / <kbd>↑</kbd> <kbd>←</kbd> — navigate nodes</li>
+                <li><kbd>Esc</kbd> — exit focus mode</li>
+                <li><kbd>1–4</kbd> — switch color theme</li>
+              </ul>
+              <button type="button" class="help-close-btn" aria-label="Close help">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="trie-container" role="img" aria-label="Interactive trie visualization. Tab to ROOT node and press Enter to enter focus mode for keyboard navigation." tabindex="0">
+        <div id="trie-content"><svg id="trie-svg"></svg></div>
+      </div>
+    </section>
+    <aside class="side-panel" aria-label="Trie controls and information">
+      <div class="side-panel-section">
+        <h2 class="side-panel-heading">Add Word</h2>
+        <form id="word-form">
+          <label for="word-input">Word to add</label>
+          <span id="input-instructions" class="sr-only">Letters only, will be converted to uppercase. Press Enter to add word.</span>
+          <input id="word-input" type="text" required aria-describedby="input-instructions" />
+          <div class="side-panel-btn-row">
+            <button type="submit">Add Word</button>
+            <button type="button" id="clear-btn">Clear All</button>
+            <button type="button" id="undo-btn" disabled aria-label="Undo (nothing to undo)">↩ Undo</button>
+          </div>
+        </form>
+      </div>
+      <div class="side-panel-section">
+        <h2 class="side-panel-heading">Search &amp; Prefix Matching</h2>
+        <form id="search-form">
+          <label for="search-input">Word or prefix</label>
+          <span id="search-instructions" class="sr-only">Enter a word or prefix to search.</span>
+          <input id="search-input" type="text" aria-describedby="search-instructions" placeholder="Enter word or prefix..." />
+          <div class="side-panel-btn-row">
+            <button type="submit">Search</button>
+            <button type="button" id="clear-highlight-btn">Clear Highlight</button>
+          </div>
+        </form>
+        <div id="search-results" class="search-results" aria-live="polite" aria-atomic="true"></div>
+      </div>
+      <div class="side-panel-section" id="trie-stats">
+        <h2 class="side-panel-heading">Statistics</h2>
+        <p><strong>Total Words:</strong> <span id="total-words">0</span></p>
+        <p><strong>Word List:</strong></p>
+        <div id="word-list-container" class="word-list"></div>
+        <p class="sr-only">Click on any word to highlight its path. Use the × button next to a word to delete it.</p>
+      </div>
+      <div class="side-panel-section">
+        <h2 class="side-panel-heading">Accessibility Options</h2>
+        <div class="control-group">
+          <label for="color-theme">Color Theme:</label>
+          <select id="color-theme" aria-describedby="theme-description">
+            <option value="default">Default (Green)</option>
+            <option value="high-contrast">High Contrast (Black/Yellow)</option>
+            <option value="dark-mode">Dark Mode</option>
+            <option value="blue-yellow">Blue &amp; Yellow</option>
+          </select>
+          <span id="theme-description" class="sr-only">Select a color theme. Press 1-4 as shortcuts.</span>
+        </div>
+        <div class="control-group">
+          <label for="traversal-mode">Traversal Mode:</label>
+          <select id="traversal-mode" aria-describedby="traversal-description">
+            <option value="dfs">DFS (Depth-First)</option>
+            <option value="bfs">BFS (Breadth-First)</option>
+          </select>
+          <span id="traversal-description" class="sr-only">Choose how screen readers navigate through the trie structure</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <div id="trie-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<script>
+class TrieNode{constructor(c=null){this.char=c;this.children={};this.isEndOfWord=false}}
+class Trie{constructor(){this.root=new TrieNode(null)}
+insert(word){let node=this.root;const createdNodes=[];for(const char of word){if(!node.children[char]){node.children[char]=new TrieNode(char);createdNodes.push(char)}node=node.children[char]}const wasEnd=node.isEndOfWord;node.isEndOfWord=true;return{createdNodes,wasEnd}}
+delete(word){const sr=this.search(word);if(!sr.found||!sr.isWord)return'not_found';const path=[];let node=this.root;for(const char of word){path.push({node,char});node=node.children[char]}if(Object.keys(node.children).length>0){node.isEndOfWord=false;return'unmarked'}for(let i=path.length-1;i>=0;i--){const{node:parent,char}=path[i];delete parent.children[char];if(parent.isEndOfWord||Object.keys(parent.children).length>0)break}return'deleted'}
+search(word){let node=this.root;const path=[];for(const char of word){if(!node.children[char])return{found:false,path:[],node:null};path.push(char);node=node.children[char]}return{found:true,path,node,isWord:node.isEndOfWord}}
+getWordsWithPrefix(prefix){const sr=this.search(prefix);if(!sr.found)return[];const words=[];this._collectWords(sr.node,prefix,words);return words}
+_collectWords(node,cw,words){if(node.isEndOfWord)words.push(cw);Object.keys(node.children).sort().forEach(c=>{this._collectWords(node.children[c],cw+c,words)})}
+getAllWords(node=this.root,cw="",words=[]){if(node.isEndOfWord)words.push(cw);Object.keys(node.children).sort().forEach(c=>{this.getAllWords(node.children[c],cw+c,words)});return words}}
+const history=[];
+function pushHistory(e){history.push(e);updateUndoButton()}
+function updateUndoButton(){const btn=document.getElementById('undo-btn');if(!btn)return;btn.disabled=history.length===0;btn.setAttribute('aria-label',history.length>0?`Undo last action: ${history[history.length-1].type} "${history[history.length-1].word}"`:'Undo (nothing to undo)')}
+const SCENARIOS=[{id:'shared-prefix',title:'Shared Prefixes',description:'See how words with common beginnings share nodes, saving memory.',words:['CAR','CAT','CARD'],steps:[{instruction:'The trie starts empty. We will add the word CAR first.',addWord:'CAR',highlight:null,observation:'Three new nodes were created: C, then A, then R. The R node is marked as an end-of-word.'},{instruction:'Now add the word CAT.',addWord:'CAT',highlight:null,observation:'Only ONE new node (T) was created. C and A already existed — CAR and CAT share the prefix CA.'},{instruction:'Finally, add the word CARD.',addWord:'CARD',highlight:null,observation:'Only ONE new node (D) was created. C, A, and R all already existed. R is end-of-word AND has a child D.'}]},{id:'prefix-search',title:'Prefix Search Power',description:'Explore how a trie instantly finds all words starting with a given prefix.',words:['CHEESE','CHEER','CHAT','CHIP'],steps:[{instruction:'Four words have been loaded: CHEESE, CHEER, CHAT, and CHIP.',addWord:null,highlight:null,observation:'All four words share the prefix CH. The trie stores this path only once.'},{instruction:'Use the Search box to search for the prefix CH.',addWord:null,highlight:'CH',observation:'All 4 words are returned instantly.'},{instruction:'Now search for CHE.',addWord:null,highlight:'CHE',observation:'Only CHEESE and CHEER are returned.'}]},{id:'delete-effect',title:'Deletion and Node Pruning',description:'Watch what happens to the tree structure when words are deleted.',words:['BELL','BELT','BEL'],steps:[{instruction:'Three words have been loaded: BELL, BELT, and BEL.',addWord:null,deleteWord:null,highlight:null,observation:'BELL and BELT share the prefix BEL. BEL itself is also a word.'},{instruction:'Now we delete the word BELL.',addWord:null,deleteWord:'BELL',highlight:null,observation:'The second L node is pruned — it had no children so it is removed entirely.'},{instruction:'Now we delete the word BELT.',addWord:null,deleteWord:'BELT',highlight:null,observation:'The T node is pruned. Now only B, E, L remain for the word BEL.'}]}];
+let activeScenario=null,activeStepIndex=-1;
+const trie=new Trie();['TRIE','TST','TREE'].forEach(w=>trie.insert(w));
+const form=document.getElementById("word-form"),input=document.getElementById("word-input"),clearBtn=document.getElementById("clear-btn"),trieContainer=document.getElementById("trie-container"),trieContent=document.getElementById("trie-content"),announcer=document.getElementById("trie-announcer"),colorThemeSelect=document.getElementById("color-theme"),searchForm=document.getElementById("search-form"),searchInput=document.getElementById("search-input"),clearHighlightBtn=document.getElementById("clear-highlight-btn"),searchResults=document.getElementById("search-results");
+const srToggleBtn=document.getElementById('sr-toggle-btn'),srInstructionsBody=document.getElementById('sr-instructions-body');
+if(srToggleBtn&&srInstructionsBody){srToggleBtn.addEventListener('click',()=>{const h=srInstructionsBody.hidden;srInstructionsBody.hidden=!h;srToggleBtn.setAttribute('aria-expanded',String(h));srToggleBtn.textContent=h?'▲ Hide Instructions':'▼ Show Instructions'})}
+const canvasHelpBtn=document.getElementById('canvas-help-btn'),canvasHelpPopover=document.getElementById('canvas-help-popover'),helpCloseBtn=canvasHelpPopover?canvasHelpPopover.querySelector('.help-close-btn'):null;
+function toggleHelpPopover(open){if(!canvasHelpPopover)return;const show=open!==undefined?open:canvasHelpPopover.hidden;canvasHelpPopover.hidden=!show;canvasHelpBtn.setAttribute('aria-expanded',String(show));if(show){helpCloseBtn&&helpCloseBtn.focus()}}
+if(canvasHelpBtn)canvasHelpBtn.addEventListener('click',()=>toggleHelpPopover());
+if(helpCloseBtn)helpCloseBtn.addEventListener('click',()=>{toggleHelpPopover(false);canvasHelpBtn.focus()});
+document.addEventListener('click',e=>{if(canvasHelpPopover&&!canvasHelpPopover.hidden&&!canvasHelpPopover.contains(e.target)&&e.target!==canvasHelpBtn)toggleHelpPopover(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&canvasHelpPopover&&!canvasHelpPopover.hidden){toggleHelpPopover(false);canvasHelpBtn.focus()}});
+document.body.setAttribute('data-theme','default');
+if(colorThemeSelect)colorThemeSelect.addEventListener('change',e=>{const t=e.target.value;document.body.setAttribute('data-theme',t);const n={'default':'Default Green theme','high-contrast':'High Contrast Black and Yellow theme','dark-mode':'Dark Mode theme','blue-yellow':'Blue and Yellow theme'};announce(`Color theme changed to ${n[t]}`)});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;const tm={'1':'default','2':'high-contrast','3':'dark-mode','4':'blue-yellow'};if(tm[e.key]){e.preventDefault();colorThemeSelect.value=tm[e.key];document.body.setAttribute('data-theme',tm[e.key]);const n={'default':'Default Green theme','high-contrast':'High Contrast Black and Yellow theme','dark-mode':'Dark Mode theme','blue-yellow':'Blue and Yellow theme'};announce(`Color theme changed to ${n[tm[e.key]]} using keyboard shortcut`)}if(e.key==='c'||e.key==='C'){e.preventDefault();trieContainer.focus();trieContainer.scrollIntoView({behavior:'smooth',block:'start'});announce('Jumped to trie canvas.')}if(e.key==='s'||e.key==='S'){e.preventDefault();const sb=document.querySelector('.side-panel');const ff=sb.querySelector('input, button, select, [tabindex]');if(ff){ff.focus();sb.scrollIntoView({behavior:'smooth',block:'start'})}announce('Jumped to sidebar controls.')}if(e.key==='g'||e.key==='G'){e.preventDefault();const gs=document.querySelector('[aria-labelledby="guided-heading"]');const gt=document.getElementById('guided-toggle-btn');gs.scrollIntoView({behavior:'smooth',block:'start'});gt.focus();announce('Jumped to guided examples.')}});
+function announce(msg){announcer.textContent="";setTimeout(()=>{announcer.textContent=msg},50)}
+function clearHighlights(){trieContent.querySelectorAll('.node-circle.highlighted').forEach(n=>n.classList.remove('highlighted'))}
+function highlightPath(path){clearHighlights();let cp='';const circles=trieContent.querySelectorAll('.node-circle');for(let c of circles){if(c.textContent.trim()==='ROOT'){c.classList.add('highlighted');break}}for(const ch of path){cp+=ch;for(let c of circles){if(c.textContent.trim()===ch&&c.dataset.path===cp){c.classList.add('highlighted');break}}}}
+function focusOnNode(path){const circles=trieContent.querySelectorAll('.node-circle');for(let c of circles){if(c.dataset.path===path){c.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{c.focus()},500);break}}}
+searchForm.addEventListener('submit',e=>{e.preventDefault();const st=searchInput.value.trim().toUpperCase();if(!st){searchResults.textContent='Please enter a search term.';searchResults.className='search-results error';return}const r=trie.search(st);if(r.found){highlightPath(r.path);const mw=trie.getWordsWithPrefix(st);if(r.isWord){searchResults.innerHTML=`<strong>Exact match found!</strong> "${st}" is in the trie. Path highlighted.`;searchResults.className='search-results success';announce(`Exact match found for ${st}.`);focusOnNode(st)}else{searchResults.innerHTML=`<strong>Prefix found!</strong> "${st}" is a prefix. ${mw.length} word(s): ${mw.join(', ')}`;searchResults.className='search-results success';announce(`Prefix ${st} found. ${mw.length} words: ${mw.join(', ')}.`);focusOnNode(st)}}else{clearHighlights();searchResults.innerHTML=`<strong>Not found.</strong> "${st}" is not in the trie.`;searchResults.className='search-results error';announce(`${st} not found in the trie.`)}});
+clearHighlightBtn.addEventListener('click',()=>{clearHighlights();searchResults.textContent='';searchResults.className='search-results';searchInput.value='';announce('Highlights cleared.')});
+function renderTrie(newNodeSet=new Set(),removingSet=new Set()){trieContent.innerHTML='';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='trie-svg';trieContent.appendChild(svg);trieContent.appendChild(renderNode(trie.root,null,null,0,'',newNodeSet,removingSet));setTimeout(drawConnections,0);updateStats();applyTraversalOrder()}
+function updateStats(){const words=trie.getAllWords();document.getElementById('total-words').textContent=words.length;const wlc=document.getElementById('word-list-container');if(words.length>0){wlc.innerHTML='';words.forEach(word=>{const chip=document.createElement('span');chip.className='word-chip';chip.setAttribute('role','group');chip.setAttribute('aria-label',`Word: ${word}`);const navBtn=document.createElement('button');navBtn.className='word-chip-btn';navBtn.textContent=word;navBtn.type='button';navBtn.setAttribute('aria-label',`Navigate to word ${word}`);navBtn.addEventListener('click',()=>{highlightPath(word);focusOnNode(word);announce(`Navigating to word ${word}.`)});const delBtn=document.createElement('button');delBtn.className='word-chip-delete';delBtn.textContent='×';delBtn.type='button';delBtn.setAttribute('aria-label',`Delete word ${word}`);delBtn.addEventListener('click',()=>deleteWord(word));chip.addEventListener('mouseenter',()=>{chip.classList.add('hovered');highlightPath(word)});chip.addEventListener('mouseleave',()=>{chip.classList.remove('hovered');clearHighlights()});chip.appendChild(navBtn);chip.appendChild(delBtn);wlc.appendChild(chip)})}else{wlc.textContent='None'}}
+function focusParentNode(word){const pp=word.length>1?word.slice(0,-1):null;const tp=pp||'null';const circles=trieContent.querySelectorAll('.node-circle');for(let c of circles){if(c.dataset.path===tp){c.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>c.focus(),100);return}}for(let c of circles){if(c.textContent.trim()==='ROOT'){setTimeout(()=>c.focus(),100);return}}}
+function deleteWord(word){anim.cancel();const dt=trie.delete(word);if(dt==='not_found'){announce(`Word ${word} not found.`);return}pushHistory({type:'delete',word});const rs=new Set();let p='';for(const ch of word){p+=ch;rs.add(p)}renderTrie(new Set(),rs);setTimeout(()=>{renderTrie();focusParentNode(word);if(dt==='unmarked')announce(`Word ${word} removed. Nodes remain as prefix.`);else announce(`Word ${word} deleted. Unused nodes pruned.`)},500)}
+document.getElementById('undo-btn').addEventListener('click',()=>{anim.cancel();if(history.length===0){announce('Nothing to undo.');return}const last=history.pop();updateUndoButton();if(last.type==='insert'){trie.delete(last.word);announce(`Undo: removed word ${last.word}.`)}else if(last.type==='delete'){trie.insert(last.word);announce(`Undo: re-added word ${last.word}.`)}clearHighlights();renderTrie()});
+function traverseDFS(node=trie.root,path='',results=[]){if(node.char===null)results.push({char:'ROOT',path:'null',isEnd:false,level:0,isLeaf:Object.keys(node.children).length===0});else results.push({char:node.char,path,isEnd:node.isEndOfWord,level:path.length,isLeaf:Object.keys(node.children).length===0});Object.keys(node.children).sort().forEach(k=>traverseDFS(node.children[k],path+k,results));return results}
+function traverseBFS(){const results=[],queue=[{node:trie.root,path:'',level:0}];while(queue.length>0){const{node,path,level}=queue.shift();if(node.char===null)results.push({char:'ROOT',path:'null',isEnd:false,level:0,isLeaf:Object.keys(node.children).length===0});else results.push({char:node.char,path,isEnd:node.isEndOfWord,level,isLeaf:Object.keys(node.children).length===0});Object.keys(node.children).sort().forEach(k=>queue.push({node:node.children[k],path:path+k,level:level+1}))}return results}
+const traversalModeSelect=document.getElementById('traversal-mode');
+if(traversalModeSelect)traversalModeSelect.addEventListener('change',()=>{applyTraversalOrder();announce(`Traversal mode changed to ${traversalModeSelect.value==='dfs'?'Depth-First Search':'Breadth-First Search'}`)});
+function renderNode(node,parentChar,edgeLabel,level,currentPath,newNodeSet=new Set(),removingSet=new Set()){const nodeDiv=document.createElement('div');nodeDiv.className='trie-node';const nodeChar=node.char===null?'ROOT':node.char;const childKeys=Object.keys(node.children).sort();const childrenStr=childKeys.length>0?childKeys.join(", "):"None";const pathStr=currentPath===""?"null":currentPath;const isLeaf=childKeys.length===0;let ariaLabel;if(nodeChar==='ROOT')ariaLabel=`ROOT node (level: ${level}, path: ${pathStr}, children: ${childrenStr}, leaf: ${isLeaf?'yes':'no'}). Press Enter to enter focus mode.`;else if(node.isEndOfWord)ariaLabel=`${nodeChar} — end of word ${currentPath} (level: ${level}, path: ${pathStr}, children: ${childrenStr}, leaf: ${isLeaf?'yes':'no'})`;else ariaLabel=`${nodeChar} node (level: ${level}, path: ${pathStr}, children: ${childrenStr}, leaf: ${isLeaf?'yes':'no'}, end of word: no)`;const circle=document.createElement('div');circle.className='node-circle';circle.textContent=nodeChar;circle.setAttribute('tabindex','0');circle.setAttribute('aria-label',ariaLabel);circle.dataset.level=level;circle.dataset.path=pathStr;circle.dataset.isLeaf=isLeaf;if(node.isEndOfWord)circle.classList.add('end-word');const npk=nodeChar==='ROOT'?'null':currentPath;if(newNodeSet.has(npk)){circle.classList.add('node-new');circle.addEventListener('animationend',()=>circle.classList.remove('node-new'),{once:true})}if(removingSet.has(npk))circle.classList.add('node-removing');nodeDiv.appendChild(circle);if(childKeys.length>0){const cd=document.createElement('div');cd.className='children';childKeys.forEach(k=>cd.appendChild(renderNode(node.children[k],node.char,k,level+1,currentPath+k,newNodeSet,removingSet)));nodeDiv.appendChild(cd)}return nodeDiv}
+function drawConnections(){const svg=document.getElementById('trie-svg');if(!svg)return;svg.innerHTML='';trieContent.querySelectorAll('.node-circle').forEach(circle=>{const pn=circle.closest('.trie-node');const cc=pn.querySelector('.children');if(!cc)return;cc.querySelectorAll(':scope > .trie-node').forEach(cn=>{const childCircle=cn.querySelector('.node-circle');const pr=circle.getBoundingClientRect(),cr=childCircle.getBoundingClientRect(),cont=trieContent.getBoundingClientRect();const x1=pr.left+pr.width/2-cont.left,y1=pr.top+pr.height/2-cont.top,x2=cr.left+cr.width/2-cont.left,y2=cr.top+cr.height/2-cont.top;const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.setAttribute('class','connection-line');svg.appendChild(line)})})}
+function applyTraversalOrder(){const mode=document.getElementById('traversal-mode').value;let circleData=(mode==='dfs'?traverseDFS():traverseBFS()).map(item=>{const circles=trieContent.querySelectorAll('.node-circle');for(let c of circles){if(item.char==='ROOT'&&c.textContent.trim()==='ROOT')return{...item,circle:c};if(item.char===c.textContent.trim()&&item.path===c.dataset.path)return{...item,circle:c}}return null}).filter(Boolean);circleData.forEach((item,index)=>{item.circle.setAttribute('tabindex',index===0?'0':'-1');item.circle.addEventListener('keydown',e=>{if(e.key==='Enter'&&item.char==='ROOT'){e.preventDefault();announce('Focus mode entered. Use Tab/arrows to navigate. Escape to exit.');return}if(e.key==='Escape'){e.preventDefault();announce('Exiting focus mode.');trieContainer.focus();return}if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();circleData[(index+1)%circleData.length].circle.focus()}else if(e.key==='Tab'&&e.shiftKey){e.preventDefault();circleData[(index-1+circleData.length)%circleData.length].circle.focus()}else if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();circleData[(index+1)%circleData.length].circle.focus()}else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();circleData[(index-1+circleData.length)%circleData.length].circle.focus()}})})}
+const anim={timer:null,cancel(){if(this.timer!==null){clearInterval(this.timer);this.timer=null;renderTrie()}}};
+form.addEventListener("submit",e=>{e.preventDefault();const word=input.value.trim().toUpperCase();if(!word)return;anim.cancel();const preExisting=new Set();let probe=trie.root,pp='';for(const ch of word){if(!probe.children[ch])break;pp+=ch;preExisting.add(pp);probe=probe.children[ch]}const{createdNodes,wasEnd}=trie.insert(word);if(wasEnd&&createdNodes.length===0){announce(`Word ${word} already exists.`);input.value="";return}pushHistory({type:'insert',word});input.value="";const newPaths=[];let p='';for(let i=0;i<word.length;i++){p+=word[i];if(!preExisting.has(p))newPaths.push(p)}if(newPaths.length===0)newPaths.push(word);let step=0;const STEP_MS=420;function runStep(){if(step>=newPaths.length){clearInterval(anim.timer);anim.timer=null;renderTrie();if(createdNodes.length>0)announce(`Word ${word} added. New nodes: ${createdNodes.join(", ")}.`);else announce(`Word ${word} added. Path existed; now marked as end of word.`);return}renderTrie(new Set([newPaths[step]]));step++}runStep();anim.timer=setInterval(runStep,STEP_MS)});
+clearBtn.addEventListener("click",()=>{anim.cancel();Object.keys(trie.root.children).forEach(k=>{delete trie.root.children[k]});history.length=0;updateUndoButton();announce("Trie cleared.");renderTrie();clearHighlights();searchResults.textContent='';searchResults.className='search-results'});
+window.addEventListener('resize',()=>renderTrie());
+function buildGuidedPanel(){const cc=document.querySelector('.scenario-cards');if(!cc)return;cc.innerHTML='';SCENARIOS.forEach(s=>{const card=document.createElement('div');card.className='scenario-card';const t=document.createElement('h3');t.textContent=s.title;const d=document.createElement('p');d.textContent=s.description;const wl=document.createElement('p');wl.className='scenario-words';wl.innerHTML=`<strong>Words:</strong> ${s.words.join(', ')}`;const lb=document.createElement('button');lb.className='scenario-load-btn';lb.type='button';lb.textContent=`Start: ${s.title}`;lb.setAttribute('aria-label',`Load guided example: ${s.title}`);lb.addEventListener('click',()=>loadScenario(s));card.appendChild(t);card.appendChild(d);card.appendChild(wl);card.appendChild(lb);cc.appendChild(card)})}
+function loadScenario(scenario){Object.keys(trie.root.children).forEach(k=>{delete trie.root.children[k]});history.length=0;updateUndoButton();clearHighlights();searchResults.textContent='';searchResults.className='search-results';searchInput.value='';activeScenario=scenario;activeStepIndex=-1;if(scenario.steps[0].addWord===null)scenario.words.forEach(w=>trie.insert(w));const sp=document.getElementById('scenario-step-panel');sp.hidden=false;document.getElementById('scenario-title').textContent=scenario.title;renderTrie();advanceStep();sp.scrollIntoView({behavior:'smooth',block:'nearest'});announce(`Loaded: ${scenario.title}. ${scenario.steps[0].instruction}`)}
+function advanceStep(){if(!activeScenario)return;activeStepIndex++;const steps=activeScenario.steps;const si=document.getElementById('step-instruction'),so=document.getElementById('step-observation'),sc=document.getElementById('step-counter'),nb=document.getElementById('step-next-btn'),pb=document.getElementById('step-prev-btn');if(activeStepIndex>=steps.length){si.textContent='Scenario complete! Feel free to keep exploring.';so.textContent='';sc.textContent=`Done — ${steps.length} of ${steps.length} steps`;nb.textContent='Finished';nb.disabled=true;announce('Scenario complete.');return}const step=steps[activeStepIndex];let newNodeSet=new Set();let removingSet=new Set();if(step.addWord){const{createdNodes}=trie.insert(step.addWord);const el=step.addWord.length-createdNodes.length;let p='';for(let i=0;i<step.addWord.length;i++){p+=step.addWord[i];if(i>=el)newNodeSet.add(p)}}if(step.deleteWord){let dp='';for(const ch of step.deleteWord){dp+=ch;removingSet.add(dp)}}si.textContent=step.instruction;so.textContent=step.observation;sc.textContent=`Step ${activeStepIndex+1} of ${steps.length}`;nb.disabled=activeStepIndex>=steps.length-1;nb.textContent=activeStepIndex>=steps.length-1?'Finished':'Next Step →';pb.disabled=activeStepIndex===0;clearHighlights();if(step.highlight){setTimeout(()=>{searchInput.value=step.highlight;const r=trie.search(step.highlight);if(r.found){highlightPath(r.path);const mw=trie.getWordsWithPrefix(step.highlight);searchResults.innerHTML=`<strong>Prefix found!</strong> "${step.highlight}" matches: ${mw.join(', ')}`;searchResults.className='search-results success'}},150)}if(removingSet.size>0){renderTrie(newNodeSet,removingSet);setTimeout(()=>{trie.delete(step.deleteWord);renderTrie()},500)}else{renderTrie(newNodeSet)}announce(`Step ${activeStepIndex+1} of ${steps.length}. ${step.instruction}`)}
+function retreatStep(){if(!activeScenario||activeStepIndex<=0)return;activeStepIndex--;const scenario=activeScenario;Object.keys(trie.root.children).forEach(k=>{delete trie.root.children[k]});if(scenario.steps[0].addWord===null)scenario.words.forEach(w=>trie.insert(w));for(let i=0;i<=activeStepIndex;i++){if(scenario.steps[i].addWord)trie.insert(scenario.steps[i].addWord);if(scenario.steps[i].deleteWord)trie.delete(scenario.steps[i].deleteWord)}const step=scenario.steps[activeStepIndex];document.getElementById('step-instruction').textContent=step.instruction;document.getElementById('step-observation').textContent=step.observation;document.getElementById('step-counter').textContent=`Step ${activeStepIndex+1} of ${scenario.steps.length}`;document.getElementById('step-next-btn').disabled=false;document.getElementById('step-next-btn').textContent=activeStepIndex>=scenario.steps.length-1?'Finished':'Next Step →';document.getElementById('step-prev-btn').disabled=activeStepIndex===0;clearHighlights();if(step.highlight){setTimeout(()=>{searchInput.value=step.highlight;const r=trie.search(step.highlight);if(r.found){highlightPath(r.path);const mw=trie.getWordsWithPrefix(step.highlight);searchResults.innerHTML=`<strong>Prefix found!</strong> "${step.highlight}" matches: ${mw.join(', ')}`;searchResults.className='search-results success'}},150)}renderTrie();announce(`Back to step ${activeStepIndex+1}. ${step.instruction}`)}
+function exitScenario(){activeScenario=null;activeStepIndex=-1;document.getElementById('scenario-step-panel').hidden=true;clearHighlights();searchResults.textContent='';searchResults.className='search-results';searchInput.value='';announce('Exited guided example.')}
+document.getElementById('step-next-btn').addEventListener('click',advanceStep);
+document.getElementById('step-prev-btn').addEventListener('click',retreatStep);
+document.getElementById('step-exit-btn').addEventListener('click',exitScenario);
+document.getElementById('guided-toggle-btn').addEventListener('click',()=>{const panel=document.getElementById('guided-panel'),btn=document.getElementById('guided-toggle-btn');const h=panel.hidden;panel.hidden=!h;btn.setAttribute('aria-expanded',String(h));btn.textContent=h?'▲ Hide Guided Examples':'▼ Show Guided Examples';announce(h?'Guided examples panel opened.':'Guided examples panel closed.')});
+buildGuidedPanel();updateUndoButton();renderTrie();
+</script>
+</body>
+</html>
